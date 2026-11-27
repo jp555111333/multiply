@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Multiply</title>
+<meta name="description" content="A quick multiplication practice game.">
+<meta name="theme-color" content="#f4f1ea" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#151412" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Multiply">
+<style>
+  :root {
+    --bg: #f4f1ea;
+    --card: #fffdf8;
+    --ink: #1c1917;
+    --muted: #7a736a;
+    --line: #e2dccf;
+    --accent: #2f5d50;
+    --accent-ink: #ffffff;
+    --good: #2f7d4f;
+    --good-bg: #e3f1e6;
+    --bad: #b8431a;
+    --bad-bg: #fbe6dc;
+    --key: #fffdf8;
+    --shadow: 0 1px 2px rgba(40, 30, 10, .06), 0 8px 24px rgba(40, 30, 10, .06);
+    --font: ui-rounded, "SF Pro Rounded", "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #151412;
+      --card: #201e1b;
+      --ink: #f3efe7;
+      --muted: #a09889;
+      --line: #35312b;
+      --accent: #86cfae;
+      --accent-ink: #10231b;
+      --good: #86cfae;
+      --good-bg: #1c3228;
+      --bad: #f29a73;
+      --bad-bg: #3a2218;
+      --key: #262320;
+      --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--font);
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+
+  .app {
+    min-height: 100vh;
+    min-height: 100dvh;
+    max-width: 520px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    padding: max(16px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left));
+  }
+
+  /* ---------- Top bar ---------- */
+  .top { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 10px 12px; }
+  .score { position: relative; display: flex; align-items: baseline; gap: 8px; }
+  .score-num {
+    font-size: 40px; font-weight: 800; line-height: 1;
+    font-variant-numeric: tabular-nums; letter-spacing: -0.02em;
+    transition: color .2s;
+  }
+  .score-num.neg { color: var(--bad); }
+  .score-of { color: var(--muted); font-weight: 600; font-size: 16px; }
+  .delta {
+    position: absolute; left: 0; top: -6px;
+    font-weight: 800; font-size: 18px; opacity: 0; pointer-events: none;
+  }
+  .delta.show { animation: floatUp .9s ease-out; }
+  .delta.up { color: var(--good); }
+  .delta.down { color: var(--bad); }
+  @keyframes floatUp {
+    0% { opacity: 0; transform: translate(56px, 14px); }
+    20% { opacity: 1; }
+    100% { opacity: 0; transform: translate(56px, -14px); }
+  }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 14px;
+    border: 1px solid var(--line); background: var(--card);
+    display: grid; place-items: center; color: var(--muted);
+    transition: transform .1s, color .15s;
+  }
+  .icon-btn:hover { color: var(--ink); }
+  .icon-btn:active { transform: scale(.94); }
+  .track {
+    grid-column: 1 / -1; height: 10px; border-radius: 99px;
+    background: var(--line); overflow: hidden;
+  }
+  .fill {
+    height: 100%; width: 0%; border-radius: 99px; background: var(--accent);
+    transition: width .45s cubic-bezier(.2, .9, .3, 1.2);
+  }
+  .rules { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+
+  /* ---------- Play area ---------- */
+  .play {
+    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 22px; padding: 24px 0;
+  }
+  .problem {
+    display: flex; align-items: baseline; justify-content: center; gap: .28em;
+    font-size: clamp(56px, 19vw, 104px); font-weight: 800; line-height: 1;
+    letter-spacing: -0.03em; font-variant-numeric: tabular-nums;
+  }
+  .problem .x { color: var(--accent); font-weight: 700; font-size: .7em; transform: translateY(-.06em); }
+  .problem.enter { animation: pop .28s cubic-bezier(.2, .9, .3, 1.3); }
+  @keyframes pop { from { opacity: 0; transform: translateY(10px) scale(.96); } to { opacity: 1; transform: none; } }
+
+  .answer-form { display: flex; gap: 10px; width: 100%; max-width: 380px; }
+  .answer {
+    flex: 1; min-width: 0; height: 64px; border-radius: 18px;
+    border: 2px solid var(--line); background: var(--card);
+    text-align: center; font-size: 32px; font-weight: 700;
+    font-variant-numeric: tabular-nums; letter-spacing: .01em;
+    outline: none; box-shadow: var(--shadow);
+    transition: border-color .15s, background .2s;
+    caret-color: var(--accent);
+  }
+  .answer::placeholder { color: var(--line); }
+  .answer:focus { border-color: var(--accent); }
+  .answer.good { border-color: var(--good); background: var(--good-bg); }
+  .answer.bad { border-color: var(--bad); background: var(--bad-bg); animation: shake .38s; }
+  @keyframes shake {
+    20% { transform: translateX(-8px); } 40% { transform: translateX(7px); }
+    60% { transform: translateX(-5px); } 80% { transform: translateX(3px); }
+  }
+  .btn {
+    height: 64px; padding: 0 24px; border: 0; border-radius: 18px;
+    background: var(--accent); color: var(--accent-ink);
+    font-weight: 800; font-size: 18px; box-shadow: var(--shadow);
+    transition: transform .1s, filter .15s;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: scale(.97); }
+  .btn.ghost { background: transparent; color: var(--muted); box-shadow: none; border: 1px solid var(--line); }
+  .btn.small { height: 48px; border-radius: 14px; font-size: 16px; padding: 0 18px; }
+
+  .feedback { min-height: 26px; margin: 0; font-weight: 700; font-size: 17px; text-align: center; }
+  .feedback.good { color: var(--good); }
+  .feedback.bad { color: var(--bad); }
+  .feedback.hint { color: var(--muted); font-weight: 600; }
+
+  /* ---------- Keypad (touch devices) ---------- */
+  .keypad { display: none; grid-template-columns: repeat(3, 1fr); gap: 8px; padding-top: 4px; }
+  .touch .keypad { display: grid; }
+  .touch .answer-form .btn { display: none; }
+  .touch .play { padding: 12px 0; gap: 16px; }
+  .key {
+    height: clamp(50px, 8.2dvh, 64px); border-radius: 16px; border: 1px solid var(--line);
+    background: var(--key); font-size: 24px; font-weight: 700;
+    display: grid; place-items: center; user-select: none; -webkit-user-select: none;
+    touch-action: manipulation; transition: transform .06s, background .1s;
+  }
+  .key:active { transform: scale(.95); background: var(--line); }
+  .key.go { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-size: 18px; font-weight: 800; }
+  .key.del { color: var(--muted); }
+
+  /* ---------- Win screen ---------- */
+  .win { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; text-align: center; animation: pop .35s cubic-bezier(.2, .9, .3, 1.2); }
+  .badge { width: 88px; height: 88px; border-radius: 28px; background: var(--good-bg); color: var(--good); display: grid; place-items: center; }
+  .win h1 { margin: 0; font-size: 34px; letter-spacing: -0.02em; }
+  .win p { margin: -12px 0 0; color: var(--muted); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; width: 100%; max-width: 380px; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 8px; }
+  .stat b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; font-weight: 600; }
+  .win .btn { width: 100%; max-width: 380px; }
+
+  /* ---------- Settings ---------- */
+  dialog {
+    border: 0; padding: 0; color: var(--ink); background: var(--card);
+    border-radius: 24px; width: min(440px, calc(100vw - 24px));
+    max-height: calc(100dvh - 24px); box-shadow: 0 20px 60px rgba(0, 0, 0, .3);
+  }
+  dialog::backdrop { background: rgba(20, 16, 10, .45); backdrop-filter: blur(3px); }
+  dialog[open] { animation: pop .22s ease-out; }
+  .sheet { padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; }
+  .sheet h2 { margin: 0; font-size: 22px; }
+  .group { border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .group-title { margin: 0 0 8px 4px; font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px 10px 16px; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row label { font-weight: 600; }
+  .row small { display: block; color: var(--muted); font-weight: 500; font-size: 13px; }
+  .stepper { display: flex; align-items: center; gap: 6px; }
+  .stepper button {
+    width: 38px; height: 38px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg); font-size: 20px; font-weight: 700; line-height: 1; color: var(--muted);
+  }
+  .stepper button:active { transform: scale(.94); }
+  .stepper input {
+    width: 68px; height: 38px; border-radius: 12px; border: 1px solid var(--line);
+    background: var(--bg); text-align: center; font-weight: 700; font-size: 17px;
+    font-variant-numeric: tabular-nums; outline: none; -moz-appearance: textfield;
+  }
+  .stepper input:focus { border-color: var(--accent); }
+  .stepper input::-webkit-outer-spin-button, .stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  .error { margin: 0; color: var(--bad); font-weight: 700; font-size: 14px; min-height: 18px; }
+  .sheet-actions { display: flex; gap: 10px; }
+  .sheet-actions .btn { flex: 1; }
+  .sheet-actions .btn.ghost { flex: 0 0 auto; }
+  .offline { margin: 0; text-align: center; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .offline.ready::before { content: "● "; color: var(--good); }
+
+  @media (max-width: 430px) {
+    .sheet { padding: 18px; }
+    .row { padding-left: 14px; }
+    .row label { font-size: 15px; }
+    .stepper { gap: 4px; }
+    .stepper button { width: 34px; }
+    .stepper input { width: 54px; }
+    .sheet-actions .btn { padding: 0 12px; font-size: 15px; white-space: nowrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="score" aria-label="Score">
+      <span class="score-num" id="score">0</span>
+      <span class="score-of">/ <span id="target">10</span> points</span>
+      <span class="delta" id="delta" aria-hidden="true"></span>
+    </div>
+    <button class="icon-btn" id="openSettings" type="button" aria-label="Settings">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="9" cy="7" r="2.6" fill="var(--card)"/><circle cx="15" cy="17" r="2.6" fill="var(--card)"/></svg>
+    </button>
+    <div class="track" role="progressbar" aria-label="Progress to goal" aria-valuemin="0" id="track"><div class="fill" id="fill"></div></div>
+    <p class="rules" id="rules"></p>
+  </header>
+
+  <main class="play" id="play">
+    <div class="problem" id="problem" aria-live="polite">
+      <span id="numA"></span><span class="x" aria-label="times">×</span><span id="numB"></span>
+    </div>
+    <form class="answer-form" id="answerForm" autocomplete="off" novalidate>
+      <input class="answer" id="answer" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="10"
+             placeholder="?" aria-label="Your answer" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="go">
+      <button class="btn" type="submit">Check</button>
+    </form>
+    <p class="feedback hint" id="feedback" role="status" aria-live="assertive"></p>
+  </main>
+
+  <div class="keypad" id="keypad" aria-label="Number pad">
+    <button class="key" type="button" data-k="1">1</button>
+    <button class="key" type="button" data-k="2">2</button>
+    <button class="key" type="button" data-k="3">3</button>
+    <button class="key" type="button" data-k="4">4</button>
+    <button class="key" type="button" data-k="5">5</button>
+    <button class="key" type="button" data-k="6">6</button>
+    <button class="key" type="button" data-k="7">7</button>
+    <button class="key" type="button" data-k="8">8</button>
+    <button class="key" type="button" data-k="9">9</button>
+    <button class="key del" type="button" data-k="del" aria-label="Delete">
+      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z"/><line x1="17" y1="9.5" x2="12" y2="14.5"/><line x1="12" y1="9.5" x2="17" y2="14.5"/></svg>
+    </button>
+    <button class="key" type="button" data-k="0">0</button>
+    <button class="key go" type="button" data-k="go">Check</button>
+  </div>
+
+  <section class="win" id="win" hidden>
+    <div class="badge" aria-hidden="true">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 12.5 9.5 18 20 6.5"/></svg>
+    </div>
+    <h1 id="winTitle">You did it!</h1>
+    <p id="winSub"></p>
+    <div class="stats">
+      <div class="stat"><b id="statSolved">0</b><span>solved</span></div>
+      <div class="stat"><b id="statMisses">0</b><span>misses</span></div>
+      <div class="stat"><b id="statTime">0:00</b><span>time</span></div>
+    </div>
+    <button class="btn" id="playAgain" type="button">Play again</button>
+  </section>
+</div>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <form class="sheet" id="settingsForm" method="dialog" novalidate>
+    <div class="sheet-head">
+      <h2 id="settingsTitle">Settings</h2>
+      <button class="icon-btn" type="button" id="closeSettings" aria-label="Close">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </button>
+    </div>
+
+    <div>
+      <p class="group-title">Numbers</p>
+      <div class="group">
+        <div class="row">
+          <label for="sMin">Smallest number</label>
+          <div class="stepper"><button type="button" data-step="-1" data-for="sMin" aria-label="Decrease">−</button><input id="sMin" type="number" inputmode="numeric" min="0" max="9999"><button type="button" data-step="1" data-for="sMin" aria-label="Increase">+</button></div>
+        </div>
+        <div class="row">
+          <label for="sMax">Largest number</label>
+          <div class="stepper"><button type="button" data-step="-1" data-for="sMax" aria-label="Decrease">−</button><input id="sMax" type="number" inputmode="numeric" min="0" max="9999"><button type="button" data-step="1" data-for="sMax" aria-label="Increase">+</button></div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="group-title">Scoring</p>
+      <div class="group">
+        <div class="row">
+          <label for="sCorrect">Correct answer<small>points gained</small></label>
+          <div class="stepper"><button type="button" data-step="-1" data-for="sCorrect" aria-label="Decrease">−</button><input id="sCorrect" type="number" inputmode="numeric" min="1" max="999"><button type="button" data-step="1" data-for="sCorrect" aria-label="Increase">+</button></div>
+        </div>
+        <div class="row">
+          <label for="sWrong">Wrong answer<small>points lost</small></label>
+          <div class="stepper"><button type="button" data-step="-1" data-for="sWrong" aria-label="Decrease">−</button><input id="sWrong" type="number" inputmode="numeric" min="0" max="999"><button type="button" data-step="1" data-for="sWrong" aria-label="Increase">+</button></div>
+        </div>
+        <div class="row">
+          <label for="sTarget">Points to win</label>
+          <div class="stepper"><button type="button" data-step="-1" data-for="sTarget" aria-label="Decrease">−</button><input id="sTarget" type="number" inputmode="numeric" min="1" max="9999"><button type="button" data-step="1" data-for="sTarget" aria-label="Increase">+</button></div>
+        </div>
+      </div>
+    </div>
+
+    <p class="error" id="settingsError" role="alert"></p>
+    <div class="sheet-actions">
+      <button class="btn small ghost" type="button" id="resetDefaults">Defaults</button>
+      <button class="btn small" type="submit" id="saveSettings">Save &amp; start new game</button>
+    </div>
+    <p class="offline" id="offlineNote">Settings are saved on this device.</p>
+  </form>
+</dialog>
+
+<script>
+(() => {
+  'use strict';
+
+  const DEFAULTS = { min: 1, max: 100, correct: 2, wrong: 1, target: 10 };
+  const LIMITS = {
+    min: [0, 9999], max: [0, 9999], correct: [1, 999], wrong: [0, 999], target: [1, 9999]
+  };
+  const STORE_KEY = 'multiply.settings.v1';
+  const $ = id => document.getElementById(id);
+
+  const el = {
+    score: $('score'), target: $('target'), delta: $('delta'), fill: $('fill'), track: $('track'),
+    rules: $('rules'), play: $('play'), problem: $('problem'), a: $('numA'), b: $('numB'),
+    form: $('answerForm'), answer: $('answer'), feedback: $('feedback'), keypad: $('keypad'),
+    win: $('win'), winSub: $('winSub'), statSolved: $('statSolved'), statMisses: $('statMisses'),
+    statTime: $('statTime'), playAgain: $('playAgain'),
+    dialog: $('settings'), settingsForm: $('settingsForm'), error: $('settingsError'),
+    offline: $('offlineNote')
+  };
+  const fields = { min: $('sMin'), max: $('sMax'), correct: $('sCorrect'), wrong: $('sWrong'), target: $('sTarget') };
+
+  /* ---------- Settings storage ---------- */
+  function clean(raw) {
+    const out = { ...DEFAULTS };
+    if (raw && typeof raw === 'object') {
+      for (const k of Object.keys(DEFAULTS)) {
+        const n = Number(raw[k]);
+        if (Number.isInteger(n) && n >= LIMITS[k][0] && n <= LIMITS[k][1]) out[k] = n;
+      }
+    }
+    if (out.min > out.max) { out.min = DEFAULTS.min; out.max = DEFAULTS.max; }
+    return out;
+  }
+  function loadSettings() {
+    try { return clean(JSON.parse(localStorage.getItem(STORE_KEY))); } catch { return { ...DEFAULTS }; }
+  }
+  function saveSettings(s) {
+    try { localStorage.setItem(STORE_KEY, JSON.stringify(s)); } catch { /* private mode: keep in memory */ }
+  }
+
+  let settings = loadSettings();
+  const game = { score: 0, a: 0, b: 0, solved: 0, misses: 0, started: 0, locked: false, over: false, timer: 0 };
+
+  /* ---------- Touch keypad ---------- */
+  const isTouch = window.matchMedia('(pointer: coarse)').matches;
+  if (isTouch) {
+    document.documentElement.classList.add('touch');
+    el.answer.setAttribute('inputmode', 'none'); // use the built-in keypad, not the system keyboard
+  }
+
+  /* ---------- Rendering ---------- */
+  const fmt = n => n.toLocaleString('en-US');
+  const signed = n => (n < 0 ? '−' + Math.abs(n) : '' + n);
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+  function renderScore() {
+    el.score.textContent = signed(game.score);
+    el.score.classList.toggle('neg', game.score < 0);
+    el.target.textContent = settings.target;
+    const pct = Math.max(0, Math.min(100, (game.score / settings.target) * 100));
+    el.fill.style.width = pct + '%';
+    el.track.setAttribute('aria-valuemax', settings.target);
+    el.track.setAttribute('aria-valuenow', Math.max(0, Math.min(settings.target, game.score)));
+  }
+  function renderRules() {
+    el.rules.textContent =
+      `+${settings.correct} for a correct answer · −${settings.wrong} for a miss · numbers ${settings.min}–${settings.max}`;
+  }
+  function showDelta(n) {
+    el.delta.textContent = n >= 0 ? '+' + n : '−' + Math.abs(n);
+    el.delta.className = 'delta ' + (n >= 0 ? 'up' : 'down');
+    void el.delta.offsetWidth; // restart animation
+    el.delta.classList.add('show');
+  }
+  function setFeedback(text, kind) {
+    el.feedback.textContent = text;
+    el.feedback.className = 'feedback ' + (kind || 'hint');
+  }
+  function focusAnswer() {
+    if (!game.over && !el.dialog.open) el.answer.focus({ preventScroll: true });
+  }
+
+  /* ---------- Game ---------- */
+  const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+
+  function nextProblem() {
+    let a, b, tries = 0;
+    do { a = rand(settings.min, settings.max); b = rand(settings.min, settings.max); }
+    while (a === game.a && b === game.b && ++tries < 10);
+    game.a = a; game.b = b; game.locked = false;
+    el.a.textContent = a; el.b.textContent = b;
+    el.problem.classList.remove('enter'); void el.problem.offsetWidth; el.problem.classList.add('enter');
+    el.answer.value = '';
+    el.answer.classList.remove('good', 'bad');
+    el.answer.readOnly = false;
+    focusAnswer();
+  }
+
+  function newGame() {
+    clearTimeout(game.timer);
+    Object.assign(game, { score: 0, a: 0, b: 0, solved: 0, misses: 0, started: Date.now(), locked: false, over: false });
+    el.win.hidden = true;
+    el.play.hidden = false;
+    el.keypad.hidden = false;
+    renderScore(); renderRules();
+    setFeedback(isTouch ? 'Tap your answer, then Check' : 'Type your answer and press Enter', 'hint');
+    nextProblem();
+  }
+
+  function submit() {
+    if (game.locked || game.over) return;
+    const raw = el.answer.value.trim();
+    if (!/^\d+$/.test(raw)) { focusAnswer(); return; }
+    const guess = Number(raw);
+
+    if (guess === game.a * game.b) {
+      game.locked = true;
+      game.solved++;
+      game.score += settings.correct;
+      el.answer.classList.remove('bad'); el.answer.classList.add('good');
+      el.answer.readOnly = true;
+      showDelta(settings.correct);
+      renderScore();
+      setFeedback(`Correct! ${game.a} × ${game.b} = ${fmt(guess)}`, 'good');
+      const won = game.score >= settings.target;
+      game.timer = setTimeout(won ? endGame : nextProblem, won ? 750 : 850);
+    } else {
+      game.misses++;
+      game.score -= settings.wrong;
+      el.answer.classList.remove('bad'); void el.answer.offsetWidth; el.answer.classList.add('bad');
+      if (settings.wrong) showDelta(-settings.wrong);
+      renderScore();
+      setFeedback(`Not ${fmt(guess)} — try again`, 'bad');
+      el.answer.value = '';
+      focusAnswer();
+    }
+  }
+
+  function endGame() {
+    game.over = true;
+    const secs = Math.max(1, Math.round((Date.now() - game.started) / 1000));
+    el.statSolved.textContent = game.solved;
+    el.statMisses.textContent = game.misses;
+    el.statTime.textContent = Math.floor(secs / 60) + ':' + String(secs % 60).padStart(2, '0');
+    el.winSub.textContent = game.misses === 0
+      ? `${plural(game.score, 'point')} without a single miss.`
+      : `${plural(game.score, 'point')} reached. Goal was ${settings.target}.`;
+    el.play.hidden = true;
+    el.keypad.hidden = true;
+    el.win.hidden = false;
+    el.answer.blur();
+    el.playAgain.focus();
+  }
+
+  /* ---------- Input wiring ---------- */
+  el.form.addEventListener('submit', e => { e.preventDefault(); submit(); });
+  el.answer.addEventListener('input', () => {
+    const digits = el.answer.value.replace(/\D/g, '');
+    if (digits !== el.answer.value) el.answer.value = digits;
+    el.answer.classList.remove('bad');
+  });
+  el.keypad.addEventListener('pointerdown', e => { if (e.target.closest('.key')) e.preventDefault(); });
+  el.keypad.addEventListener('click', e => {
+    const key = e.target.closest('.key');
+    if (!key) return;
+    const k = key.dataset.k;
+    if (k === 'go') { submit(); return; }
+    if (game.locked || game.over) return;
+    el.answer.classList.remove('bad');
+    if (k === 'del') el.answer.value = el.answer.value.slice(0, -1);
+    else if (el.answer.value.length < 10) el.answer.value += k;
+    focusAnswer();
+  });
+  el.playAgain.addEventListener('click', newGame);
+
+  // Typing anywhere goes to the answer box.
+  document.addEventListener('keydown', e => {
+    if (el.dialog.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (game.over) return;
+    if (document.activeElement !== el.answer && (/^\d$/.test(e.key) || e.key === 'Backspace')) focusAnswer();
+    if (e.key === 'Enter' && document.activeElement !== el.answer && document.activeElement.tagName !== 'BUTTON') {
+      e.preventDefault(); submit();
+    }
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) focusAnswer(); });
+
+  /* ---------- Settings dialog ---------- */
+  function fillFields(s) { for (const k in fields) fields[k].value = s[k]; el.error.textContent = ''; }
+  function readFields() {
+    const s = {};
+    const names = { min: 'Smallest number', max: 'Largest number', correct: 'Points for a correct answer', wrong: 'Points lost', target: 'Points to win' };
+    for (const k in fields) {
+      const v = fields[k].value.trim();
+      const n = Number(v);
+      const [lo, hi] = LIMITS[k];
+      if (v === '' || !Number.isInteger(n) || n < lo || n > hi) {
+        return { error: `${names[k]} must be a whole number from ${lo} to ${hi}.`, field: fields[k] };
+      }
+      s[k] = n;
+    }
+    if (s.min > s.max) return { error: 'Smallest number can’t be bigger than the largest.', field: fields.min };
+    return { value: s };
+  }
+  $('openSettings').addEventListener('click', () => { fillFields(settings); el.dialog.showModal(); });
+  $('closeSettings').addEventListener('click', () => el.dialog.close());
+  el.dialog.addEventListener('click', e => { if (e.target === el.dialog) el.dialog.close(); });
+  el.dialog.addEventListener('close', focusAnswer);
+  $('resetDefaults').addEventListener('click', () => fillFields(DEFAULTS));
+  el.settingsForm.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-step]');
+    if (!btn) return;
+    const input = $(btn.dataset.for);
+    const key = Object.keys(fields).find(k => fields[k] === input);
+    const [lo, hi] = LIMITS[key];
+    const cur = Number.isFinite(Number(input.value)) && input.value !== '' ? Math.round(Number(input.value)) : lo;
+    input.value = Math.max(lo, Math.min(hi, cur + Number(btn.dataset.step)));
+    el.error.textContent = '';
+  });
+  el.settingsForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const res = readFields();
+    if (res.error) { el.error.textContent = res.error; res.field.focus(); return; }
+    settings = res.value;
+    saveSettings(settings);
+    el.dialog.close();
+    newGame();
+  });
+
+  /* ---------- Offline support ---------- */
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+      navigator.serviceWorker.ready.then(() => {
+        el.offline.textContent = 'Ready to use offline';
+        el.offline.classList.add('ready');
+      }).catch(() => {});
+    });
+  }
+
+  newGame();
+})();
+</script>
+</body>
+</html>
